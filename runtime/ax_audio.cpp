@@ -318,6 +318,9 @@ void mix_frame(ppc::Ctx& c,uint32_t base,uint32_t count,const AuxBuses& aux) {
     for (uint32_t bus=0;bus<3;++bus) {
         if (aux.from[bus]) for (uint32_t side=0;side<2;++side) for (uint32_t i=0;i<96;++i) { const int32_t wet=int32_t(int64_t(int32_t(ppc::rd32(c,aux.from[bus]+side*384+i*4)))*aux.volume[bus]/32768); mix[i*2+side]+=wet; wet_peak=std::max(wet_peak,std::abs(wet)); }
         if (aux.to[bus]) for (uint32_t side=0;side<2;++side) for (uint32_t i=0;i<96;++i) ppc::wr32(c,aux.to[bus]+side*384+i*4,uint32_t(sends[bus][i*2+side]));
+        // The effect works in place on three channels (left, right, surround), four with Dolby (A and B only). The DSP writes all of them every frame; no voice of ours sends to the
+        // others, so they are silence. Left as they were, the surround channel's echo went in again as its own input: in some rooms it grew until it buried every other sound.
+        if (aux.to[bus]) std::memset(c.mem+aux.to[bus]+768,0,bus==2 ? 384 : 768);
     }
     std::array<int16_t,192> pcm{};
     uint64_t active=0;
@@ -386,7 +389,7 @@ void hle_AXFrame(ppc::Ctx& c) {
     if (count) {
         uc::call_guest(c,0x802B2EB0,{});
         constexpr int32_t kOn[3]={-17216,-17220,-17224},kTo[3]={-17240,-17248,-17256},kFrom[3]={-17244,-17252,-17260},kReturn[3]={-17196,-17198,-17200};
-        for (int bus=0;bus<3;++bus) if (ppc::rd32(c,r13+kOn[bus])) { aux.to[bus]=ppc::rd32(c,r13+kTo[bus]); aux.from[bus]=ppc::rd32(c,r13+kFrom[bus]); aux.volume[bus]=int32_t(ppc::rd16(c,r13+kReturn[bus])); ram(c).read(aux.to[bus],768); ram(c).read(aux.from[bus],768); }
+        for (int bus=0;bus<3;++bus) if (ppc::rd32(c,r13+kOn[bus])) { aux.to[bus]=ppc::rd32(c,r13+kTo[bus]); aux.from[bus]=ppc::rd32(c,r13+kFrom[bus]); aux.volume[bus]=int32_t(ppc::rd16(c,r13+kReturn[bus])); ram(c).read(aux.to[bus],bus==2 ? 1152 : 1536); ram(c).read(aux.from[bus],768); }
         static bool told=false; if(!told && (aux.to[0] || aux.to[1] || aux.to[2])) { told=true; std::fprintf(stderr,"[ax] effects on buses %d %d %d, back at %d %d %d of 32768\n",aux.to[0]!=0,aux.to[1]!=0,aux.to[2]!=0,aux.volume[0],aux.volume[1],aux.volume[2]); }
     }
     const auto callback=ppc::rd32(c,c.r[13]-kFrameCallback);

@@ -4,13 +4,13 @@
 
 **The Wii game as a native Windows program: up to 4K and 240 fps, the Camera Obscura on your mouse, and an album of the photographs players send from the game.**
 
-[Download](https://nobkonline.com/projectzero2wii-pcport/how-to-play/) · [Releases](../../releases) · [Spirit Album](https://nobkonline.com/projectzero2wii-pcport/album/)
+[Download](https://nobkonline.com/projectzero2/how-to-play/) · [Releases](../../releases) · [Spirit Album](https://nobkonline.com/projectzero2/album/)
 
-![The title screen](https://nobkonline.com/assets/zero2/art/cont.jpg?v=1)
+![The title screen](https://nobkonline.com/assets/zero2/art/cont.jpg?v=3)
 
 </div>
 
-**To play, take the zip from [nobkonline.com](https://nobkonline.com/projectzero2wii-pcport/how-to-play/) or from [Releases](../../releases), and from nowhere else.** It has everything: sign-in with a free NOBK.Online account, the Spirit Album, the Ghost List, achievements, the F1 panel and update notices. You need your own European disc of *Project Zero 2: Wii Edition* as a disc image. No game files are here or in the download, and we cannot help you find them.
+**To play, take the zip from [nobkonline.com](https://nobkonline.com/projectzero2/how-to-play/) or from [Releases](../../releases), and from nowhere else.** It has everything: sign-in with a free NOBK.Online account, the Spirit Album, the Ghost List, achievements, the F1 panel and update notices. You need your own European disc of *Project Zero 2: Wii Edition* as a disc image. No game files are here or in the download, and we cannot help you find them.
 
 ## What it adds
 
@@ -25,8 +25,6 @@
 |---|---|
 | ![Camera Obscura](https://nobkonline.com/assets/zero2/art/cam.jpg?v=1) | ![Free camera](https://nobkonline.com/assets/zero2/art/photo.jpg?v=1) |
 | ![What you still miss](https://nobkonline.com/assets/zero2/art/coll.jpg?v=1) | ![F1 panel](https://nobkonline.com/assets/zero2/art/f1.jpg?v=1) |
-
-**DLSS 5** needs an RTX card and NVIDIA's own file `nvngx_dlssnr.dll` beside the game; it is not in the download.
 
 ## Build it yourself
 

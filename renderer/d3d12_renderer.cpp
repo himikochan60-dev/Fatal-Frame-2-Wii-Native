@@ -1160,7 +1160,7 @@ void D3D12Renderer::rebuild_output() {
         auto handle=backbuffer_views_->GetCPUDescriptorHandleForHeapStart(); handle.ptr+=size_t(i)*rtv_stride_;
         device_->CreateRenderTargetView(backbuffers_[i].Get(),nullptr,handle);
     }
-    if(!output_ || output_->width!=width_ || output_->height!=height_) output_=image(width_,height_,1,color_format,true);
+    if(!output_ || output_->width!=width_ || output_->height!=height_) output_=image(width_,height_,1,color_format,true,false,true);
     ui_image_.reset(); invalidate_held(); held_color_.reset(); held_depth_.reset(); last_output_=0; bloom_valid_=false;
     hdr_metadata_dirty_=true; hdr_metadata(); output_dirty_=false;
     configure_generation();
@@ -1365,7 +1365,7 @@ void D3D12Renderer::targets() {
     const auto extent=picture_extent(); const auto height=extent.height;
     efb_=image(extent.width,height,1,color_format,true,false,true);
     depth_=image(extent.width,height,1,DXGI_FORMAT_D32_FLOAT,false,true);
-    output_=image(width_,height_,1,color_format,true); efb_initialized_=false; last_output_=last_efb_=0;
+    output_=image(width_,height_,1,color_format,true,false,true); efb_initialized_=false; last_output_=last_efb_=0;
 }
 void D3D12Renderer::collect() {
     if(!fence_) return;
@@ -1688,7 +1688,7 @@ void D3D12Renderer::blit(Slot& slot,Image& source,UINT source_mip,Image& destina
     const uint32_t width=area.width ? area.width : std::max(1u,destination.width>>destination_mip),height=area.height ? area.height : std::max(1u,destination.height>>destination_mip);
     const D3D12_VIEWPORT viewport{float(at[0]),float(at[1]),float(width),float(height),0,1}; const D3D12_RECT scissor{LONG(at[0]),LONG(at[1]),LONG(at[0]+width),LONG(at[1]+height)};
     slot.command->RSSetViewports(1,&viewport); slot.command->RSSetScissorRects(1,&scissor);
-    struct BlitConstants { std::array<float,4> uv; uint32_t channels; float step[2],lift; } constants{uv,channels,{1.f/float(std::max(1u,source.width>>source_mip)),1.f/float(std::max(1u,source.height>>source_mip))},present_lift.load()};
+    static uint32_t blit_turn=0; struct BlitConstants { std::array<float,4> uv; uint32_t channels; float step[2]; uint32_t turn; } constants{uv,channels,{1.f/float(std::max(1u,source.width>>source_mip)),1.f/float(std::max(1u,source.height>>source_mip))},(++blit_turn<<16)|uint32_t(std::clamp(std::lround(present_lift.load()*32768),1l,65535l))};
     const auto offset=upload(slot,&constants,sizeof constants); slot.command->SetGraphicsRootConstantBufferView(0,slot.upload->GetGPUVirtualAddress()+offset);
     const UINT table=descriptors(slot); srv(slot,table,source,source_mip,1);
     std::array<uint16_t,8> modes{}; modes.fill(linear ? 256 : 0); const auto sampler=sampler_table(slot,modes);
@@ -2107,11 +2107,6 @@ bool D3D12Renderer::render(const gx::FramePacket& packet,bool display,uint64_t s
     const bool present=copied && !hold;
     if(copied) {
         const auto& r=packet.display_source;
-        if(!overlay_frame && !packet.black_output) {
-            const std::array<int32_t,2> origin{int32_t(uint64_t(r[0])*efb_->width/640),int32_t(uint64_t(r[1])*efb_->height/480)};
-            const RenderExtent size{uint32_t(std::max<int64_t>(1,int64_t(uint64_t(r[0]+r[2])*efb_->width/640)-origin[0])),uint32_t(std::max<int64_t>(1,int64_t(uint64_t(r[1]+r[3])*efb_->height/480)-origin[1]))};
-            record_dlss5(slot,Dlss5Hook::present,efb_,origin,size,{0,0},false);
-        }
         if(overlay_frame) {
             transition(slot,*held_color_,D3D12_RESOURCE_STATE_COPY_SOURCE); transition(slot,*output_,D3D12_RESOURCE_STATE_COPY_DEST);
             slot.command->CopyResource(output_->resource.Get(),held_color_->resource.Get());
@@ -2123,6 +2118,13 @@ bool D3D12Renderer::render(const gx::FramePacket& packet,bool display,uint64_t s
         else {   // [PZ2]
             const auto spot=placed(packet.wide); if(spot[2]!=width_ || spot[3]!=height_) { transition(slot,*output_,D3D12_RESOURCE_STATE_RENDER_TARGET); const float black[4]{}; slot.command->ClearRenderTargetView(rtv(*output_),black,0,nullptr); }
             blit(slot,*efb_,0,*output_,0,copy_uv(r,efb_->width,efb_->height),99,true,{spot[2],spot[3]},{spot[0],spot[1]});
+            // [PZ2] DLSS 5 comes after this blit, on the finished picture. Before it, nothing drawn later in the same command list saw its own brightness: the picture was always
+            // as light as at "Very bright" and the Brightness row did nothing. The network still works at the size the game is drawn at when that is the smaller one.
+            if(dlss5_requested() && dlss5_settings_.hook==Dlss5Hook::present) {
+                const auto chosen=dlss5_settings_.resolution_scale; const double drawn=double(uint64_t(r[3])*efb_->height/480)/std::max(1u,spot[3]);
+                dlss5_settings_.resolution_scale=std::clamp(chosen*std::min(1.,drawn),.5,1.);
+                record_dlss5(slot,Dlss5Hook::present,output_,{int32_t(spot[0]),int32_t(spot[1])},{spot[2],spot[3]},{0,0},false); dlss5_settings_.resolution_scale=chosen;
+            }
         }
         if(hold) {
             if(!held_color_) { held_color_=image(width_,height_,1,color_format,true); held_depth_=image(width_,height_,1,DXGI_FORMAT_D32_FLOAT,false,true); }

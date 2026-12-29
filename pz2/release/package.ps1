@@ -8,7 +8,7 @@ if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory -Force "$dist\resources\licenses", "$dist\data", "$dist\tools" | Out-Null
 Copy-Item "$build\pz2.exe" "$dist\Project Zero 2.exe"
 Copy-Item "$build\SDL3.dll" "$dist\"
-# DLSS, Reflex and FSR: the signed files of the public SDKs. nvngx_dlssnr.dll (DLSS 5) is not among them: the player puts his own beside the exe
+# DLSS, Reflex and FSR: the signed files of the public SDKs
 foreach ($f in "sl.interposer.dll", "sl.common.dll", "sl.dlss.dll", "sl.dlss_d.dll", "sl.dlss_g.dll", "sl.reflex.dll", "sl.pcl.dll", "nvngx_dlss.dll", "nvngx_dlssd.dll", "nvngx_dlssg.dll", "NvLowLatencyVk.dll", "amd_fidelityfx_dx12.dll") { Copy-Item "$build\$f" "$dist\" }
 # the Visual C++ runtime beside the exe: a PC without it would only show a missing-DLL message
 $crt = Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName -Descending | Select-Object -First 1

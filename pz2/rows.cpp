@@ -44,10 +44,6 @@ void effects(const std::string& = {}) {
 }
 void resolution(const std::string& v) { if (renderer && ready) guarded("Resolution", [&] { renderer->set_render_scale(std::atof(v.c_str())); }); }
 void hdr(const std::string& v) { if (renderer) guarded("HDR", [&] { uc::HdrSettings h; h.enabled = v == "on"; renderer->set_hdr(h); }); }
-void neural(const std::string& = {}) {
-    if (!renderer) return;
-    guarded("DLSS 5", [&] { uc::Dlss5Settings d; const auto v = get("neural"); d.hook = v == "off" || !beside("nvngx_dlssnr.dll") ? uc::Dlss5Hook::off : uc::Dlss5Hook::present; d.intensity = number("neural_strength"); renderer->set_dlss5(d); });
-}
 void screen(const std::string& v) { if (window) SDL_SetWindowFullscreen(window, v != "window"); }
 void size(const std::string& v) { int w = 0, h = 0; if (window && std::sscanf(v.c_str(), "%dx%d", &w, &h) == 2) { SDL_SetWindowSize(window, w, h); SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED); } }
 size_t hd_count = 0;
@@ -105,12 +101,10 @@ std::vector<Row> make() {
         {"text_size", 0, "", "Text size", "Subtitles, messages, notes and menus. For those who sit far from the screen.", {{"1", "As made"}, {"1.2", "Large"}, {"1.32", "Very large"}}, "1", [](const std::string& v) { menu::text_size(float(std::atof(v.c_str()))); }},
         {"sight", 2, "", "Field of view", "How much you see at once while you walk. Films, talks and the Camera Obscura stay as they were made.", {{"1", "As made"}, {"1.12", "Wide"}, {"1.25", "Wider"}}, "1", [](const std::string& v) { sight_now = float(std::atof(v.c_str())); }},
         {"glow", 2, "", "Glow", "The soft light round lanterns, fires and spirits.", {{"on", "As made"}, {"off", "Off"}}, "on", [](const std::string& v) { layers(2, v == "on"); }},
-        {"neural", 2, "DLSS 5", "Neural Rendering", "NVIDIA DLSS 5. Works with an RTX card and the file nvngx_dlssnr.dll beside the game. Very heavy: an RTX 3070 draws about 26 pictures a second at 1080p. Set Resolution lower first.", onoff, "off", neural, {}, false, {}, [] { return beside("nvngx_dlssnr.dll") ? std::string(get("neural") == "on" ? "On" : "Off") : std::string("File not found"); }},
-        {"neural_strength", 2, "", "Strength", "How much it changes the picture.", {{"0.25", "25"}, {"0.5", "50"}, {"0.75", "75"}, {"1", "100"}}, "1", neural, [] { return get("neural") == "on" && beside("nvngx_dlssnr.dll"); }, true},
     };
 }
 }
-void rows_before(uc::GameRenderer& r, const std::string& file) { renderer = &r; r.allow_dlss5(beside("nvngx_dlssnr.dll")); nobk::settings::load(file, make()); }
+void rows_before(uc::GameRenderer& r, const std::string& file) { renderer = &r; r.allow_dlss5(false); nobk::settings::load(file, make()); }
 void rows_alone(const std::string& file) { nobk::settings::load(file, make()); }
 int frame_rate() { return rate_now; }
 float sight_now = 1; float sight_wanted() { return sight_now; }

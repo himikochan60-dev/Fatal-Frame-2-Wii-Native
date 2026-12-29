@@ -43,7 +43,7 @@ endif()
 target_include_directories(pz2 PRIVATE nobk ${stb_image_SOURCE_DIR} ${imgui_SOURCE_DIR})
 set_source_files_properties(nobk/f1_panel.cpp nobk/host.cpp nobk/social.cpp nobk/account.cpp PROPERTIES COMPILE_OPTIONS -w)
 
-if(WIN32 AND UC_UPSCALER_RUNTIME)   # the signed files of NVIDIA's and AMD's public SDKs; nvngx_dlssnr.dll is the player's own
+if(WIN32 AND UC_UPSCALER_RUNTIME)   # the signed files of NVIDIA's and AMD's public SDKs
   add_custom_command(TARGET pz2 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${UC_UPSCALER_RUNTIME} $<TARGET_FILE_DIR:pz2> VERBATIM)
 endif()
 
