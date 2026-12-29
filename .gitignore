@@ -1,0 +1,11 @@
+# made on your PC from your own disc: never commit these
+/generated/
+/disc/
+*.dol
+*.rvz
+*.iso
+*.wbfs
+
+/build*/
+/release/
+__pycache__/
