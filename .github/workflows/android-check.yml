@@ -23,6 +23,22 @@ jobs:
           mkdir -p "$HOME/slang" && tar -xzf slang-2026.1-linux-x86_64.tar.gz -C "$HOME/slang"
           git clone --depth 1 --branch v1.4.321 https://github.com/KhronosGroup/Vulkan-Headers "$HOME/vkh"
 
+      # Tahap 2: hanya jalan kalau disc/sys/main.dol ada (repo WAJIB private)
+      - name: Terjemahkan main.dol
+        id: game
+        if: hashFiles('disc/sys/main.dol') != ''
+        env:
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if [ "$PRIVATE" != "true" ]; then
+            echo "::error::main.dol adalah file game. Jadikan repo private dulu."; exit 1
+          fi
+          cmake -S . -B build-tool -G Ninja -DCMAKE_BUILD_TYPE=Release -DPZ2_TOOL_ONLY=ON \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          ninja -C build-tool translator
+          python3 pz2/project/translate.py build-tool/tools/translator/translator disc/sys/main.dol
+          echo "done=true" >> "$GITHUB_OUTPUT"
+
       - name: Configure
         run: |
           NDK="$ANDROID_NDK_LATEST_HOME"
@@ -40,9 +56,15 @@ jobs:
           set -o pipefail
           ninja -C build -k 0 uc_runtime uc_platform uc_gx uc_vulkan 2>&1 | tee build.log
 
+      - name: Compile game
+        if: always() && steps.game.outputs.done == 'true'
+        run: |
+          set -o pipefail
+          ninja -C build -k 0 pz2_game pz2 2>&1 | tee game.log
+
       - name: Error summary
         if: always()
-        run: grep -E 'error:|FAILED:' build.log | head -100 || true
+        run: cat build.log game.log 2>/dev/null | grep -E 'error:|FAILED:|undefined symbol' | head -100 || true
 
       - uses: actions/upload-artifact@v4
         if: always()
