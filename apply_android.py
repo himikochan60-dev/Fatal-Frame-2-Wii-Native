@@ -52,3 +52,13 @@ patch("runtime/sched.cpp", "pthread_setaffinity_np(thread, sizeof set, &set);",
       "#else\n"
       "        pthread_setaffinity_np(thread, sizeof set, &set);\n"
       "#endif\n")
+
+# bionic tidak punya pthread_timedjoin_np: tunggu tanpa batas waktu
+patch("runtime/sched.cpp",
+      "        const int result = pthread_timedjoin_np(reinterpret_cast<pthread_t>(handle), nullptr, &limit);\n",
+      "#ifdef __ANDROID__\n"
+      "        (void)limit;\n"
+      "        const int result = pthread_join(reinterpret_cast<pthread_t>(handle), nullptr);\n"
+      "#else\n"
+      "        const int result = pthread_timedjoin_np(reinterpret_cast<pthread_t>(handle), nullptr, &limit);\n"
+      "#endif\n")
