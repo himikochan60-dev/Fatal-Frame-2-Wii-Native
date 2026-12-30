@@ -13,8 +13,12 @@ def patch(path, old, new):
     print("patched:", path)
 
 
-# pz2/ butuh kode hasil terjemahan game: belum dipakai di tahap ini
-patch("CMakeLists.txt", "add_subdirectory(pz2)", "if(NOT ANDROID)\n  add_subdirectory(pz2)\nendif()")
+# pz2/ butuh kode hasil terjemahan game: hanya dipakai kalau generated/ ada
+patch("CMakeLists.txt", "add_subdirectory(pz2)",
+      'if(NOT ANDROID OR EXISTS "${CMAKE_SOURCE_DIR}/generated")\n  add_subdirectory(pz2)\nendif()')
+# kode game: runtime/sched.h tidak boleh menutupi <sched.h>
+patch("pz2/CMakeLists.txt", "if(UC_LINUX)\n  target_compile_options(pz2_game",
+      "if(UC_LINUX OR ANDROID)\n  target_compile_options(pz2_game")
 
 # runtime/sched.h menutupi <sched.h>, sama seperti di Linux
 patch("runtime/CMakeLists.txt", "if(UC_LINUX)   # by quote only", "if(UC_LINUX OR ANDROID)   # by quote only")
@@ -61,6 +65,23 @@ patch("runtime/sched.cpp",
       "        const int result = pthread_join(reinterpret_cast<pthread_t>(handle), nullptr);\n"
       "#else\n"
       "        const int result = pthread_timedjoin_np(reinterpret_cast<pthread_t>(handle), nullptr, &limit);\n"
+      "#endif\n")
+
+# ---- penerjemah: bisa dibangun di Linux (dipakai workflow) -----------------
+T = "tools/translator/main.cpp"
+patch(T, "#define WIN32_LEAN_AND_MEAN\n#define NOMINMAX\n#include <windows.h>\n",
+      "#ifdef _WIN32\n#define WIN32_LEAN_AND_MEAN\n#define NOMINMAX\n#include <windows.h>\n#else\n#include <unistd.h>\n#endif\n")
+patch(T, "std::to_string(GetCurrentProcessId())",
+      "std::to_string(\n#ifdef _WIN32\n        GetCurrentProcessId()\n#else\n        getpid()\n#endif\n        )")
+patch(T, "    if (!MoveFileExW(temporary.c_str(), published.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {\n",
+      "#ifdef _WIN32\n"
+      "    if (!MoveFileExW(temporary.c_str(), published.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {\n")
+patch(T, "previous generation retained\\n\", GetLastError()); return 1;\n    }\n",
+      "previous generation retained\\n\", GetLastError()); return 1;\n    }\n"
+      "#else\n"
+      "    std::error_code rename_error;\n"
+      "    std::filesystem::rename(temporary, published, rename_error);\n"
+      "    if (rename_error) { std::fprintf(stderr, \"cannot publish game_sources.cmake\\n\"); return 1; }\n"
       "#endif\n")
 
 # ---- renderer: Vulkan 1.1 --------------------------------------------------
