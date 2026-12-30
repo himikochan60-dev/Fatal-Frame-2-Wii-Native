@@ -62,3 +62,34 @@ patch("runtime/sched.cpp",
       "#else\n"
       "        const int result = pthread_timedjoin_np(reinterpret_cast<pthread_t>(handle), nullptr, &limit);\n"
       "#endif\n")
+
+# ---- renderer: Vulkan 1.1 --------------------------------------------------
+V = "renderer/vulkan_renderer.cpp"
+patch(V, "if (version < VK_API_VERSION_1_3) throw", "if (version < VK_API_VERSION_1_1) throw")
+patch(V, "application.apiVersion = VK_API_VERSION_1_3;", "application.apiVersion = VK_API_VERSION_1_1;")
+patch(V, "if (properties.apiVersion < VK_API_VERSION_1_3) continue;",
+      "if (properties.apiVersion < VK_API_VERSION_1_1) continue;")
+patch(V, "if (!features13.dynamicRendering || !features13.synchronization2) continue;",
+      "/* dynamic rendering dan synchronization2 ditiru oleh vk11_compat */")
+patch(V, "device_info.pNext = &features13;",
+      "device_info.pNext = present_fences_ ? &retirement : nullptr;")
+# GPU tanpa logicOp: gambar tanpa operasi logika daripada crash
+patch(V, "    if (blend.mode==2 && !logic_ops_) throw",
+      "    if (blend.mode==2 && !logic_ops_) blend.mode=0;\n    if (blend.mode==2 && !logic_ops_) throw")
+
+for path in ("renderer/menu_overlay.cpp", "renderer/prompt_overlay.cpp"):
+    patch(path, "info.ApiVersion=VK_API_VERSION_1_3;", "info.ApiVersion=VK_API_VERSION_1_1;")
+
+R = "renderer/CMakeLists.txt"
+s = open(R, encoding="utf-8").read().replace("spirv_1_5", "spirv_1_3")
+if "vk11_compat" not in s:
+    s += """
+if(ANDROID)
+  target_sources(uc_vulkan PRIVATE ${CMAKE_SOURCE_DIR}/vk11_compat.cpp)
+  foreach(t uc_vulkan uc_imgui_vulkan)
+    target_compile_options(${t} PRIVATE "SHELL:-include ${CMAKE_SOURCE_DIR}/vk11_compat.h")
+  endforeach()
+endif()
+"""
+open(R, "w", encoding="utf-8").write(s)
+print("patched:", R)
