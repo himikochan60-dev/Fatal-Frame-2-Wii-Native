@@ -14,7 +14,17 @@ void uc11_CmdPipelineBarrier2(VkCommandBuffer, const VkDependencyInfo*);
 VkResult uc11_QueueSubmit2(VkQueue, uint32_t, const VkSubmitInfo2*, VkFence);
 void uc11_CmdWriteTimestamp2(VkCommandBuffer, VkPipelineStageFlags2, VkQueryPool, uint32_t);
 
+// Tanpa VK_EXT_extended_dynamic_state: cull dan depth sudah dipanggang ke pipeline.
+inline void uc11_CmdSetCullMode(VkCommandBuffer, VkCullModeFlags) {}
+inline void uc11_CmdSetDepthTestEnable(VkCommandBuffer, VkBool32) {}
+inline void uc11_CmdSetDepthWriteEnable(VkCommandBuffer, VkBool32) {}
+inline void uc11_CmdSetDepthCompareOp(VkCommandBuffer, VkCompareOp) {}
+
 #ifndef UC_VK11_IMPL
+#define vkCmdSetCullMode uc11_CmdSetCullMode
+#define vkCmdSetDepthTestEnable uc11_CmdSetDepthTestEnable
+#define vkCmdSetDepthWriteEnable uc11_CmdSetDepthWriteEnable
+#define vkCmdSetDepthCompareOp uc11_CmdSetDepthCompareOp
 #define vkCreateImage uc11_CreateImage
 #define vkDestroyImage uc11_DestroyImage
 #define vkCreateImageView uc11_CreateImageView

@@ -93,3 +93,12 @@ endif()
 """
 open(R, "w", encoding="utf-8").write(s)
 print("patched:", R)
+
+# ---- tanpa extended dynamic state: satu pipeline per cull/depth -------------
+K = "renderer/pipeline_keys.h"
+patch(K, "    key[0]&=~(3u<<14);\n    key[68]=(key[68]&17)==17 ? 17u : 0u;\n",
+      "#ifndef __ANDROID__\n    key[0]&=~(3u<<14);\n    key[68]=(key[68]&17)==17 ? 17u : 0u;\n#endif\n")
+patch(V, "VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE, "
+         "VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_DEPTH_BIAS};",
+      "VK_DYNAMIC_STATE_SCISSOR,\n#ifndef __ANDROID__\n            VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE, "
+      "VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP,\n#endif\n            VK_DYNAMIC_STATE_DEPTH_BIAS};")
